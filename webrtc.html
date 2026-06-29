@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>技能判定 P2P Chat</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      image-rendering: pixelated;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        linear-gradient(90deg, rgba(0, 0, 0, 0.04) 1px, transparent 1px),
+        linear-gradient(rgba(0, 0, 0, 0.04) 1px, transparent 1px),
+        #eeeeee;
+      background-size: 12px 12px;
+      color: #000000;
+      font-family: monospace;
+      line-height: 1.5;
+    }
+
+    .screen {
+      width: min(900px, calc(100% - 24px));
+      margin: 24px auto;
+      padding: 20px;
+      background: #ffffff;
+      border: 6px solid #000000;
+      box-shadow: 10px 10px 0 #000000;
+    }
+
+    .title {
+      margin: 0 0 8px;
+      padding: 10px;
+      color: #ffffff;
+      background: #000000;
+      border: 4px solid #000000;
+      font-size: clamp(24px, 6vw, 44px);
+      letter-spacing: 0;
+      text-align: center;
+      text-transform: uppercase;
+    }
+
+    .subtitle {
+      margin: 0 0 20px;
+      padding: 8px 10px;
+      border: 4px solid #000000;
+      background: #f7f7f7;
+      font-weight: bold;
+      text-align: center;
+    }
+
+    .panel {
+      margin-top: 18px;
+      padding: 14px;
+      border: 4px solid #000000;
+      background: #ffffff;
+    }
+
+    .panel h2 {
+      display: inline-block;
+      margin: -4px 0 12px;
+      padding: 4px 8px;
+      color: #ffffff;
+      background: #000000;
+      font-size: 18px;
+      letter-spacing: 0;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: bold;
+    }
+
+    textarea,
+    input {
+      width: 100%;
+      padding: 10px;
+      border: 4px solid #000000;
+      border-radius: 0;
+      background: #ffffff;
+      color: #000000;
+      font: inherit;
+      outline: none;
+      box-shadow: inset 3px 3px 0 #d9d9d9;
+    }
+
+    textarea:focus,
+    input:focus {
+      background: #f2f2f2;
+      box-shadow: inset 3px 3px 0 #c4c4c4;
+    }
+
+    textarea {
+      min-height: 160px;
+      resize: vertical;
+    }
+
+    button {
+      min-height: 44px;
+      padding: 8px 14px;
+      border: 4px solid #000000;
+      border-radius: 0;
+      background: #ffffff;
+      color: #000000;
+      font: inherit;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 5px 5px 0 #000000;
+      transform: translate(0, 0);
+    }
+
+    button:hover {
+      background: #eeeeee;
+    }
+
+    button:active {
+      box-shadow: 2px 2px 0 #000000;
+      transform: translate(3px, 3px);
+    }
+
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .chat-row {
+      display: grid;
+      grid-template-columns: minmax(120px, 180px) 1fr auto;
+      gap: 12px;
+      align-items: end;
+    }
+
+    #log {
+      height: 240px;
+      overflow-y: auto;
+      padding: 10px;
+      border: 4px solid #000000;
+      background: #ffffff;
+      box-shadow: inset 4px 4px 0 #d9d9d9;
+    }
+
+    .log-line {
+      margin-bottom: 8px;
+      padding: 5px 6px;
+      border-left: 6px solid #000000;
+      word-break: break-word;
+    }
+
+    .log-roll {
+      border: 3px solid #000000;
+      border-left-width: 10px;
+      background: #eeeeee;
+      font-weight: bold;
+    }
+
+    .log-error {
+      background: #000000;
+      color: #ffffff;
+      font-weight: bold;
+    }
+
+    .log-system {
+      background: #f4f4f4;
+    }
+
+    .help-box {
+      margin-top: 10px;
+      padding: 10px;
+      border: 4px double #000000;
+      background: #fafafa;
+      font-size: 14px;
+    }
+
+    @media (max-width: 720px) {
+      .screen {
+        width: calc(100% - 16px);
+        margin: 8px auto;
+        padding: 12px;
+        border-width: 4px;
+        box-shadow: 6px 6px 0 #000000;
+      }
+
+      .grid,
+      .chat-row {
+        grid-template-columns: 1fr;
+      }
+
+      button {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="screen">
+    <h1 class="title">SKILL CHECK CHAT</h1>
+    <p class="subtitle">WebRTC P2P / TRPG D100 ROLL</p>
+
+    <section class="panel">
+      <h2>接続</h2>
+      <p>このページを2つ開いて、ブラウザ同士をP2P接続します。</p>
+      <div class="button-row">
+        <button id="createOfferButton">Offerを作る</button>
+        <button id="setRemoteButton">相手の情報を読み込む</button>
+      </div>
+    </section>
+
+    <section class="panel grid">
+      <div>
+        <h2>自分の接続情報</h2>
+        <textarea id="localSdp" rows="10" readonly></textarea>
+      </div>
+
+      <div>
+        <h2>相手の接続情報</h2>
+        <textarea id="remoteSdp" rows="10"></textarea>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>チャット</h2>
+      <div class="chat-row">
+        <div>
+          <label for="nameInput">名前</label>
+          <input id="nameInput" type="text" placeholder="名前">
+        </div>
+        <div>
+          <label for="messageInput">メッセージ / コマンド</label>
+          <input id="messageInput" type="text" placeholder="/roll 70 目星">
+        </div>
+        <button id="sendButton">送信</button>
+      </div>
+      <div class="help-box">
+        /time : 現在時刻を送信<br>
+        /roll 70 : 1d100で技能判定<br>
+        /roll 70 目星 : 技能名つきで判定<br>
+        /help : コマンド一覧を表示
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>ログ</h2>
+      <div id="log"></div>
+    </section>
+  </main>
+
+  <script>
+    const nameInput = document.getElementById("nameInput");
+    const createOfferButton = document.getElementById("createOfferButton");
+    const setRemoteButton = document.getElementById("setRemoteButton");
+    const localSdp = document.getElementById("localSdp");
+    const remoteSdp = document.getElementById("remoteSdp");
+
+    const log = document.getElementById("log");
+    const messageInput = document.getElementById("messageInput");
+    const sendButton = document.getElementById("sendButton");
+
+    function addLog(text, type = "normal") {
+      const div = document.createElement("div");
+      div.textContent = text;
+      div.className = "log-line";
+
+      if (type === "roll") {
+        div.classList.add("log-roll");
+      }
+
+      if (type === "error") {
+        div.classList.add("log-error");
+      }
+
+      if (type === "system") {
+        div.classList.add("log-system");
+      }
+
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function showHelp() {
+      addLog("/time : 現在時刻を送信", "system");
+      addLog("/roll 70 : 1d100で技能判定", "system");
+      addLog("/roll 70 目星 : 技能名つきで判定", "system");
+      addLog("/help : コマンド一覧を表示", "system");
+    }
+
+    function getRollResult(targetNumber, dice) {
+      if (dice <= 5) {
+        return "クリティカル！";
+      }
+
+      if (dice >= 96) {
+        return "ファンブル！";
+      }
+
+      if (dice <= targetNumber) {
+        return "成功";
+      }
+
+      return "失敗";
+    }
+
+    function buildRollMessage(name, text) {
+      const parts = text.trim().split(/\s+/);
+      const targetText = parts[1];
+
+      if (!targetText) {
+        addLog("使い方: /roll 70 または /roll 70 目星", "error");
+        return null;
+      }
+
+      const targetNumber = Number(targetText);
+
+      if (!Number.isInteger(targetNumber) || targetNumber < 1 || targetNumber > 100) {
+        addLog("技能値は1〜100で入力してください。", "error");
+        return null;
+      }
+
+      const skillName = parts.slice(2).join(" ") || "技能判定";
+      const dice = Math.floor(Math.random() * 100) + 1;
+      const result = getRollResult(targetNumber, dice);
+
+      return {
+        message: name + ": " + skillName + " " + targetNumber + " → " + dice + " " + result,
+        type: "roll"
+      };
+    }
+
+    function buildMessage(name, text) {
+      const trimmedText = text.trim();
+
+      if (trimmedText === "") {
+        addLog("空のメッセージは送れません。", "error");
+        return null;
+      }
+
+      if (trimmedText === "/help") {
+        showHelp();
+        return null;
+      }
+
+      if (trimmedText === "/time") {
+        return {
+          message: name + ": " + new Date().toLocaleTimeString(),
+          type: "normal"
+        };
+      }
+
+      if (trimmedText === "/roll" || trimmedText.startsWith("/roll ")) {
+        return buildRollMessage(name, trimmedText);
+      }
+
+      return {
+        message: name + ": " + trimmedText,
+        type: "normal"
+      };
+    }
+
+    function setupChannel() {
+      channel.onopen = () => {
+        addLog("DataChannelが開きました。チャットできます。", "system");
+      };
+
+      channel.onmessage = (event) => {
+        const type = event.data.includes("→") ? "roll" : "normal";
+        addLog("相手: " + event.data, type);
+      };
+    }
+
+    function waitIceGatheringComplete() {
+      return new Promise((resolve) => {
+        if (peer.iceGatheringState === "complete") {
+          resolve();
+          return;
+        }
+
+        peer.onicegatheringstatechange = () => {
+          if (peer.iceGatheringState === "complete") {
+            resolve();
+          }
+        };
+      });
+    }
+
+    const peer = new RTCPeerConnection();
+    let channel;
+
+    peer.ondatachannel = (event) => {
+      channel = event.channel;
+      setupChannel();
+      addLog("DataChannelを受け取りました。", "system");
+    };
+
+    createOfferButton.onclick = async () => {
+      channel = peer.createDataChannel("chat");
+      setupChannel();
+
+      const offer = await peer.createOffer();
+      await peer.setLocalDescription(offer);
+      await waitIceGatheringComplete();
+
+      localSdp.value = JSON.stringify(peer.localDescription);
+      addLog("Offerを作りました。相手にコピーしてください。", "system");
+    };
+
+    setRemoteButton.onclick = async () => {
+      const description = JSON.parse(remoteSdp.value);
+      await peer.setRemoteDescription(description);
+
+      if (description.type === "offer") {
+        const answer = await peer.createAnswer();
+        await peer.setLocalDescription(answer);
+        await waitIceGatheringComplete();
+
+        localSdp.value = JSON.stringify(peer.localDescription);
+        addLog("Answerを作りました。相手にコピーしてください。", "system");
+      } else {
+        addLog("Answerを読み込みました。接続を待ちます。", "system");
+      }
+    };
+
+    sendButton.onclick = () => {
+      const name = nameInput.value.trim() || "名無し";
+      const text = messageInput.value;
+      const built = buildMessage(name, text);
+
+      if (!built) {
+        return;
+      }
+
+      if (!channel || channel.readyState !== "open") {
+        addLog("まだ接続されていません。", "error");
+        return;
+      }
+
+      channel.send(built.message);
+      addLog("自分: " + built.message, built.type);
+      messageInput.value = "";
+    };
+
+    messageInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        sendButton.click();
+      }
+    });
+  </script>
+</body>
+</html>
